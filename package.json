@@ -1,0 +1,1 @@
+{"name":"payrate-reminder","private":true,"type":"module","dependencies":{"@netlify/blobs":"^10.0.0","nodemailer":"^7.0.0"}}

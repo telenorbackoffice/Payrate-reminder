@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pay Rate Reminder</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#17224d;--blue:#00aeef;--orange:#f47b20;--pink:#ec407a;--green:#0f9d6e;--bg:#eef8ff}
+*{box-sizing:border-box}body{margin:0;font:15px 'Nunito Sans',sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,.tile b{font-family:'Baloo 2',sans-serif;margin:0}[hidden]{display:none!important}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px 20px 130px;background:linear-gradient(135deg,#00aeef,#6a5cff 50%,#f47b20)}
+.box{background:#fff;border-radius:24px;padding:32px;width:min(360px,100%);display:grid;gap:12px}
+.brand{position:fixed;left:16px;bottom:16px;background:#fff;border-radius:14px;padding:8px 14px;display:flex;gap:10px;align-items:center;font-weight:700;font-size:13px}.brand img{height:40px}
+input,select,textarea,button{font:inherit;color:inherit;padding:9px 12px;border:2px solid #cfe3f5;border-radius:10px;background:#fff}
+button{cursor:pointer;font-weight:700;border:0;background:var(--blue);color:#06213a}button.o{background:var(--orange)}button.g{background:#e4ecf7}
+header{background:linear-gradient(90deg,#17224d,#4a3fc4,#c2307a);color:#fff;padding:18px 24px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}header h1{flex:1}
+main{padding:20px;max-width:1400px;margin:auto}
+.tiles,.bar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.tile{flex:1;min-width:150px;border-radius:18px;padding:14px 18px;color:#fff;background:#1769c2}.tile b{display:block;font-size:34px}
+.scroll{overflow:auto;background:#fff;border-radius:16px;border-top:6px solid var(--orange)}
+table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:left;border-bottom:1px solid #e4ecf7;white-space:nowrap}
+th{cursor:pointer;background:#fff4e8}tr.due td:first-child{box-shadow:inset 5px 0 var(--pink)}
+.pill{border-radius:20px;padding:3px 10px;font-weight:700;background:#e4ecf7}.yes{background:var(--pink);color:#17000a}
+.name{background:none;color:#0b63b6;padding:0;text-decoration:underline}
+.gone{opacity:.45;filter:grayscale(1)}h2{margin:26px 0 8px}
+dialog{border:0;border-radius:20px;padding:24px;width:min(560px,94vw);color:var(--ink)}dialog label{display:grid;gap:4px;margin:10px 0;font-weight:700}
+li{margin:6px 0}#msg{position:fixed;right:16px;bottom:16px;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;z-index:9}
+</style></head><body>
+<section id="login"><form class="box" id="lf"><h1>Pay Rate Reminder</h1><span>Telenor team reviews, every 6 months</span><input name="username" placeholder="Username" required><input name="password" type="password" placeholder="Password" required><button class="o">Sign in</button><span id="le" role="alert"></span></form>
+<div class="brand"><img src="logo.png" alt="Improve logo"><span>Built by Improve Biz Solutions LLC</span></div></section>
+<div id="app" hidden><header><h1>Pay Rate Reminder</h1><span id="who"></span><button class="g" id="out">Sign out</button></header>
+<main><div class="tiles" id="tiles"></div>
+<div class="bar"><input id="q" placeholder="Search by name"><select id="f"><option value="">All active</option><option value="yes">Eligible now</option><option value="no">Not yet eligible</option><option value="soon">Due in 30 days</option><option value="jp">Has JP suggestion</option></select>
+<button class="admin" id="add">Add employee</button><button class="o admin" id="send">Send reminder emails now</button></div>
+<div class="scroll"><table id="t"></table></div><h2>Terminated employees</h2><div class="scroll gone"><table id="x"></table></div><p id="log"></p></main></div>
+<dialog id="dlg"></dialog><div id="msg" role="status" hidden></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+let token=sessionStorage.getItem('t'),D,key='due',dir=1;
+const money=v=>v==null?'':'$'+Number(v).toFixed(2),fmt=d=>d?`${d.slice(5,7)}/${d.slice(8)}/${d.slice(0,4)}`:'';
+function age(a){if(!a)return'';const s=new Date(a),n=new Date(D.today);let m=(n.getUTCFullYear()-s.getUTCFullYear())*12+n.getUTCMonth()-s.getUTCMonth();if(n.getUTCDate()<s.getUTCDate())m--;if(m<1)return Math.max(0,Math.round((n-s)/864e5))+' days';const y=Math.floor(m/12),r=m%12;return[y?y+' yr':'',r?r+' mo':''].join(' ').trim()}
+function toast(t){const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(m.t);m.t=setTimeout(()=>m.hidden=true,5000)}
+async function api(body){const r=await fetch('/api',{method:'POST',body:JSON.stringify({token,...body})});const j=await r.json().catch(()=>({error:'Server not reachable. Check the Netlify function logs.'}));if(!r.ok||j.error){if(r.status===401&&body.action!=='login')signOut();throw new Error(j.error)}return j}
+async function act(body){try{D=await api(body);render();return true}catch(e){toast(e.message);return false}}
+function signOut(){token='';sessionStorage.clear();$('#dlg').close();$('#app').hidden=true;$('#login').hidden=false}
+const cols=[['name','Employee'],['doj','Date of join'],['rate','Current rate'],['doj','Time in company'],['inc','Last increase'],['inc','Since last hike'],['prev','Previous rate'],['due','Eligible on'],['eligible','Eligible'],['jp','JP suggestion'],['comment','Comment']];
+function table(list,gone){return'<tr>'+cols.map(c=>`<th data-k="${c[0]}">${c[1]}</th>`).join('')+'</tr>'+(list.map(e=>`<tr data-id="${e.id}" class="${e.eligible?'due':''}"><td><button class="name">${esc(e.name)}</button></td><td>${fmt(e.doj)}</td><td>${money(e.rate)}</td><td>${age(e.doj)}</td><td>${fmt(e.inc)}</td><td>${age(e.inc)}</td><td>${money(e.prev)}</td><td>${gone?'Left '+fmt(e.terminated):fmt(e.due)}</td><td><span class="pill ${e.eligible?'yes':''}">${e.eligible?'Yes':'No'}</span></td><td>${gone?esc(e.jp):`<input class="jp" value="${esc(e.jp)}" maxlength="500" aria-label="JP suggestion">`}</td><td>${esc(e.comment)}</td></tr>`).join('')||'<tr><td colspan="11">No employees to show.</td></tr>')}
+function render(){$('#login').hidden=true;$('#app').hidden=false;$('#who').textContent='Signed in as '+D.user.name;document.querySelectorAll('.admin').forEach(b=>b.hidden=D.user.role!=='admin');
+const on=D.employees.filter(e=>!e.terminated),soon=e=>!e.eligible&&(new Date(e.due)-new Date(D.today))/864e5<=30;
+$('#tiles').innerHTML=[['Active employees',on.length,'#1769c2'],['Eligible now',on.filter(e=>e.eligible).length,'#c2307a'],['Due in 30 days',on.filter(soon).length,'#b85400'],['Terminated',D.employees.length-on.length,'#59627a']].map(t=>`<div class="tile" style="background:${t[2]}"><b>${t[1]}</b>${t[0]}</div>`).join('');
+const q=$('#q').value.toLowerCase(),f=$('#f').value,sort=(a,b)=>dir*String(a[key]??'').localeCompare(String(b[key]??''),undefined,{numeric:true});
+const match=e=>e.name.toLowerCase().includes(q);
+$('#t').innerHTML=table(on.filter(e=>match(e)&&(!f||{yes:e.eligible,no:!e.eligible,soon:soon(e),jp:e.jp}[f])).sort(sort));
+$('#x').innerHTML=table(D.employees.filter(e=>e.terminated&&match(e)).sort(sort),true);
+$('#log').textContent=D.log.length?`Last reminder email: ${fmt(D.log[0].at)}, ${D.log[0].count} employee(s), ${D.log[0].by}`:'No reminder emails sent yet.'}
+const field=(n,l,v='',t='text',x='')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${t==='number'?'step="0.01" min="0.01"':''} ${x}></label>`;
+function modal(html,onSave){const d=$('#dlg');d.innerHTML=`<form>${html}<p><button${onSave?'':' hidden'}>Save</button> <button type="button" class="g">Close</button></p></form>`;d.querySelector('.g').onclick=()=>d.close();d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();if(await act({...onSave.base,...Object.fromEntries(new FormData(ev.target))})){d.close();toast('Saved')}};if(!d.open)d.showModal()}
+function form(title,base,html){const f=()=>{};f.base=base;modal(`<h2>${title}</h2>${html}`,f)}
+function profile(e){const admin=D.user.role==='admin';modal(`<h2>${esc(e.name)}</h2><p>${money(e.rate)} now, joined ${fmt(e.doj)} (${age(e.doj)})</p>${admin?(e.terminated?'<button type="button" data-a="reinstate">Reinstate</button>':'<button type="button" class="o" data-a="increase">Increase pay rate</button> <button type="button" data-a="edit">Edit</button> <button type="button" class="g" data-a="terminate">Terminate</button>'):''}<h2>History</h2><ul>${e.history.map((h,i)=>({...h,i})).sort((a,b)=>b.at.localeCompare(a.at)||b.i-a.i).map(h=>`<li><b>${fmt(h.at)}</b> ${esc(h.text)} <small>(${esc(h.by)})</small></li>`).join('')}</ul>`);
+$('#dlg').querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const a=b.dataset.a,base={action:a,id:e.id};
+if(a==='reinstate'){if(await act(base))$('#dlg').close()}
+else if(a==='increase')form('Increase pay rate: '+esc(e.name),base,field('rate','New pay rate','','number','required')+field('date','Increase date',D.today,'date','required'));
+else if(a==='terminate')form('Terminate '+esc(e.name),base,field('date','Termination date',D.today,'date','required'));
+else form('Edit '+esc(e.name),base,field('name','Name',e.name)+field('doj','Date of join',e.doj,'date')+field('inc','Pay rate increase date',e.inc,'date')+field('rate','Current rate (corrections only)',e.rate,'number')+field('comment','Comment',e.comment))})}
+$('#lf').onsubmit=async ev=>{ev.preventDefault();$('#le').textContent='';try{token=(await api({action:'login',...Object.fromEntries(new FormData(ev.target))})).token;sessionStorage.setItem('t',token);ev.target.reset();await act({action:'list'})}catch(e){$('#le').textContent=e.message}};
+$('#out').onclick=signOut;$('#q').oninput=$('#f').onchange=render;
+$('#add').onclick=()=>form('Add employee',{action:'add'},field('name','Name','','text','required')+field('doj','Date of join',D.today,'date','required')+field('rate','Pay rate','','number','required'));
+$('#send').onclick=async ev=>{const n=D.employees.filter(e=>e.eligible).length;if(!n)return toast('Nobody is eligible right now.');
+const b=ev.target;if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent=`Click again to email ${n} eligible`;setTimeout(()=>{b.dataset.ok='';b.textContent='Send reminder emails now'},5000);return}
+b.dataset.ok='';b.disabled=true;b.textContent='Sending…';if(await act({action:'remind'}))toast(`Email sent for ${D.sent} employee(s).`);b.disabled=false;b.textContent='Send reminder emails now'};
+$('main').onclick=ev=>{const th=ev.target.closest('th');if(th){dir=key===th.dataset.k?-dir:1;key=th.dataset.k;return render()}if(ev.target.matches('.name'))profile(D.employees.find(e=>e.id===ev.target.closest('tr').dataset.id))};
+$('main').onchange=async ev=>{if(ev.target.matches('.jp')&&await act({action:'suggest',id:ev.target.closest('tr').dataset.id,jp:ev.target.value}))toast('Suggestion saved')};
+if(token)act({action:'list'});
+</script></body></html>
