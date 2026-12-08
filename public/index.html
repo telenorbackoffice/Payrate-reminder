@@ -9,16 +9,16 @@ h1,h2,.tile b{font-family:'Baloo 2',sans-serif;margin:0}[hidden]{display:none!im
 .brand{position:fixed;left:16px;bottom:16px;background:#fff;border-radius:14px;padding:8px 14px;display:flex;gap:10px;align-items:center;font-weight:700;font-size:13px}.brand img{height:40px}
 input,select,textarea,button{font:inherit;color:inherit;padding:9px 12px;border:2px solid #cfe3f5;border-radius:10px;background:#fff}
 button{cursor:pointer;font-weight:700;border:0;background:var(--blue);color:#06213a}button.o{background:var(--orange)}button.g{background:#e4ecf7}
-header{background:linear-gradient(90deg,#17224d,#4a3fc4,#c2307a);color:#fff;padding:18px 24px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}header h1{flex:1}
-main{padding:20px;max-width:1400px;margin:auto}
+header{background:linear-gradient(90deg,#17224d,#4a3fc4,#c2307a);color:#fff;padding:10px 16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}header h1{flex:1}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column}main{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 12px 0;width:100%}
 .tiles,.bar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.tile{flex:1;min-width:150px;border-radius:18px;padding:14px 18px;color:#fff;background:#1769c2}.tile b{display:block;font-size:34px}
-.scroll{overflow:auto;background:#fff;border-radius:16px;border-top:6px solid var(--orange)}
-table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:left;border-bottom:1px solid #e4ecf7;white-space:nowrap}
+.tile{flex:1;min-width:150px;border-radius:18px;padding:6px 16px;color:#fff;background:#1769c2}.tile b{display:block;font-size:26px}
+.list{flex:1;min-height:200px;overflow:auto;background:#fff;border-radius:12px;border-top:6px solid var(--orange)}thead th{position:sticky;top:0;z-index:1}.list h2{padding:0 10px}
+table{width:100%;border-collapse:collapse}th,td{padding:8px 7px;text-align:left;border-bottom:1px solid #e4ecf7;white-space:nowrap}
 th{cursor:pointer;background:#fff4e8}tr.due td:first-child{box-shadow:inset 5px 0 var(--pink)}
 .pill{border-radius:20px;padding:3px 10px;font-weight:700;background:#e4ecf7}.yes{background:var(--pink);color:#17000a}
 .name{background:none;color:#0b63b6;padding:0;text-decoration:underline}
-.gone{opacity:.45;filter:grayscale(1)}h2{margin:26px 0 8px}
+.gone tbody{opacity:.45;filter:grayscale(1)}td .jp{width:100%;min-width:180px}td select,td .g{padding:4px 8px}@media(max-height:600px){#app{height:auto}.list{flex:none;max-height:80vh}}h2{margin:26px 0 8px}
 dialog{border:0;border-radius:20px;padding:24px;width:min(560px,94vw);color:var(--ink)}dialog label{display:grid;gap:4px;margin:10px 0;font-weight:700}
 li{margin:6px 0}#msg{position:fixed;right:16px;bottom:16px;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;z-index:9}
 </style></head><body>
@@ -28,7 +28,7 @@ li{margin:6px 0}#msg{position:fixed;right:16px;bottom:16px;background:var(--ink)
 <main><div class="tiles" id="tiles"></div>
 <div class="bar"><input id="q" placeholder="Search by name"><select id="f"><option value="">All active</option><option value="yes">Eligible now</option><option value="no">Not yet eligible</option><option value="soon">Due in 30 days</option><option value="jp">Has JP suggestion</option></select>
 <button class="admin" id="add">Add employee</button><button class="o admin" id="send">Send reminder emails now</button></div>
-<div class="scroll"><table id="t"></table></div><h2>Terminated employees</h2><div class="scroll gone"><table id="x"></table></div><p id="log"></p></main></div>
+<div class="list"><table id="t"></table><h2>Terminated employees</h2><table id="x" class="gone"></table></div><p id="log"></p></main></div>
 <dialog id="dlg"></dialog><div id="msg" role="status" hidden></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
@@ -39,8 +39,9 @@ function toast(t){const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(
 async function api(body){const r=await fetch('/api',{method:'POST',body:JSON.stringify({token,...body})});const j=await r.json().catch(()=>({error:'Server not reachable. Check the Netlify function logs.'}));if(!r.ok||j.error){if(r.status===401&&body.action!=='login')signOut();throw new Error(j.error)}return j}
 async function act(body){try{D=await api(body);render();return true}catch(e){toast(e.message);return false}}
 function signOut(){token='';sessionStorage.clear();$('#dlg').close();$('#app').hidden=true;$('#login').hidden=false}
-const cols=[['name','Employee'],['doj','Date of join'],['rate','Current rate'],['doj','Time in company'],['inc','Last increase'],['inc','Since last hike'],['prev','Previous rate'],['due','Eligible on'],['eligible','Eligible'],['jp','JP suggestion'],['comment','Comment']];
-function table(list,gone){return'<tr>'+cols.map(c=>`<th data-k="${c[0]}">${c[1]}</th>`).join('')+'</tr>'+(list.map(e=>`<tr data-id="${e.id}" class="${e.eligible?'due':''}"><td><button class="name">${esc(e.name)}</button></td><td>${fmt(e.doj)}</td><td>${money(e.rate)}</td><td>${age(e.doj)}</td><td>${fmt(e.inc)}</td><td>${age(e.inc)}</td><td>${money(e.prev)}</td><td>${gone?'Left '+fmt(e.terminated):fmt(e.due)}</td><td><span class="pill ${e.eligible?'yes':''}">${e.eligible?'Yes':'No'}</span></td><td>${gone?esc(e.jp):`<input class="jp" value="${esc(e.jp)}" maxlength="500" aria-label="JP suggestion">`}</td><td>${esc(e.comment)}</td></tr>`).join('')||'<tr><td colspan="11">No employees to show.</td></tr>')}
+const cols=[['name','Employee'],['doj','Date of join'],['rate','Current rate'],['doj','Time in company'],['inc','Last increase'],['inc','Since last hike'],['prev','Previous rate'],['due','Eligible on'],['eligible','Eligible'],['jp','JP suggestion'],['defer','Review later']];
+function later(e){const admin=D.user.role==='admin';if(e.defer&&!e.eligible)return`Postponed to ${fmt(e.defer)} ${admin?'<button class="g undo">Cancel</button>':''}`;if(!admin||!e.eligible)return'';return'<select class="later" aria-label="Review after"><option value="">Review after…</option>'+Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1} month${i?'s':''}</option>`).join('')+'</select>'}
+function table(list,gone){return'<thead><tr>'+cols.map(c=>`<th data-k="${c[0]}">${c[1]}</th>`).join('')+'</tr></thead><tbody>'+(list.map(e=>`<tr data-id="${e.id}" class="${e.eligible?'due':''}"><td><button class="name">${esc(e.name)}</button></td><td>${fmt(e.doj)}</td><td>${money(e.rate)}</td><td>${age(e.doj)}</td><td>${fmt(e.inc)}</td><td>${age(e.inc)}</td><td>${money(e.prev)}</td><td>${gone?'Left '+fmt(e.terminated):fmt(e.due)}</td><td><span class="pill ${e.eligible?'yes':''}">${e.eligible?'Yes':'No'}</span></td><td>${gone?esc(e.jp):`<input class="jp" value="${esc(e.jp)}" maxlength="500" aria-label="JP suggestion">`}</td><td>${gone?'':later(e)}</td></tr>`).join('')||'<tr><td colspan="11">No employees to show.</td></tr>')+'</tbody>'}
 function render(){$('#login').hidden=true;$('#app').hidden=false;$('#who').textContent='Signed in as '+D.user.name;document.querySelectorAll('.admin').forEach(b=>b.hidden=D.user.role!=='admin');
 const on=D.employees.filter(e=>!e.terminated),soon=e=>!e.eligible&&(new Date(e.due)-new Date(D.today))/864e5<=30;
 $('#tiles').innerHTML=[['Active employees',on.length,'#1769c2'],['Eligible now',on.filter(e=>e.eligible).length,'#c2307a'],['Due in 30 days',on.filter(soon).length,'#b85400'],['Terminated',D.employees.length-on.length,'#59627a']].map(t=>`<div class="tile" style="background:${t[2]}"><b>${t[1]}</b>${t[0]}</div>`).join('');
@@ -57,14 +58,14 @@ $('#dlg').querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const a=b.
 if(a==='reinstate'){if(await act(base))$('#dlg').close()}
 else if(a==='increase')form('Increase pay rate: '+esc(e.name),base,field('rate','New pay rate','','number','required')+field('date','Increase date',D.today,'date','required'));
 else if(a==='terminate')form('Terminate '+esc(e.name),base,field('date','Termination date',D.today,'date','required'));
-else form('Edit '+esc(e.name),base,field('name','Name',e.name)+field('doj','Date of join',e.doj,'date')+field('inc','Pay rate increase date',e.inc,'date')+field('rate','Current rate (corrections only)',e.rate,'number')+field('comment','Comment',e.comment))})}
+else form('Edit '+esc(e.name),base,field('name','Name',e.name)+field('doj','Date of join',e.doj,'date')+field('inc','Pay rate increase date',e.inc,'date')+field('rate','Current rate (corrections only)',e.rate,'number'))})}
 $('#lf').onsubmit=async ev=>{ev.preventDefault();$('#le').textContent='';try{token=(await api({action:'login',...Object.fromEntries(new FormData(ev.target))})).token;sessionStorage.setItem('t',token);ev.target.reset();await act({action:'list'})}catch(e){$('#le').textContent=e.message}};
 $('#out').onclick=signOut;$('#q').oninput=$('#f').onchange=render;
 $('#add').onclick=()=>form('Add employee',{action:'add'},field('name','Name','','text','required')+field('doj','Date of join',D.today,'date','required')+field('rate','Pay rate','','number','required'));
 $('#send').onclick=async ev=>{const n=D.employees.filter(e=>e.eligible).length;if(!n)return toast('Nobody is eligible right now.');
 const b=ev.target;if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent=`Click again to email ${n} eligible`;setTimeout(()=>{b.dataset.ok='';b.textContent='Send reminder emails now'},5000);return}
 b.dataset.ok='';b.disabled=true;b.textContent='Sending…';if(await act({action:'remind'}))toast(`Email sent for ${D.sent} employee(s).`);b.disabled=false;b.textContent='Send reminder emails now'};
-$('main').onclick=ev=>{const th=ev.target.closest('th');if(th){dir=key===th.dataset.k?-dir:1;key=th.dataset.k;return render()}if(ev.target.matches('.name'))profile(D.employees.find(e=>e.id===ev.target.closest('tr').dataset.id))};
-$('main').onchange=async ev=>{if(ev.target.matches('.jp')&&await act({action:'suggest',id:ev.target.closest('tr').dataset.id,jp:ev.target.value}))toast('Suggestion saved')};
+$('main').onclick=ev=>{if(ev.target.matches('.undo'))return act({action:'defer',id:ev.target.closest('tr').dataset.id,months:0});const th=ev.target.closest('th');if(th){dir=key===th.dataset.k?-dir:1;key=th.dataset.k;return render()}if(ev.target.matches('.name'))profile(D.employees.find(e=>e.id===ev.target.closest('tr').dataset.id))};
+$('main').onchange=async ev=>{if(ev.target.matches('.later')&&ev.target.value){if(await act({action:'defer',id:ev.target.closest('tr').dataset.id,months:+ev.target.value}))toast('Review postponed');return}if(ev.target.matches('.jp')&&await act({action:'suggest',id:ev.target.closest('tr').dataset.id,jp:ev.target.value}))toast('Suggestion saved')};
 if(token)act({action:'list'});
 </script></body></html>

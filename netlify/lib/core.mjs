@@ -6,11 +6,12 @@ import seed from "./seed.json" with { type: "json" };
 const TO = ["jayp@paktelusa.com", "telenor.servicecentre@gmail.com"];
 const FROM = "telenor.servicecentre@gmail.com";
 export const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
-export function due(e) {
-  const [y, m, d] = (e.inc || e.doj).split("-").map(Number);
-  const last = new Date(Date.UTC(y, m + 6, 0)).getUTCDate();
-  return new Date(Date.UTC(y, m + 5, Math.min(d, last))).toISOString().slice(0, 10);
+export function addMonths(date, n) {
+  const [y, m, d] = date.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
 }
+export const due = (e) => e.defer || addMonths(e.inc || e.doj, 6);
 export const eligible = (e) => !e.terminated && due(e) <= today();
 const store = () => getStore({ name: "payrate", consistency: "strong" });
 

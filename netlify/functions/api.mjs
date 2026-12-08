@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
-import { load, change, remind, due, eligible, today } from "../lib/core.mjs";
+import { load, change, remind, due, eligible, today, addMonths } from "../lib/core.mjs";
 
 const users = {
   admin: { role: "admin", name: "Admin", pw: () => process.env.ADMIN_PASSWORD || "Admin#2026" },
@@ -49,17 +49,24 @@ export default async (req) => {
       if (b.action === "suggest") {
         const v = String(b.jp ?? "").slice(0, 500);
         if (v !== e.jp) { e.jp = v; note(e, `JP suggestion: ${v || "(cleared)"}`); }
+      } else if (b.action === "defer") {
+        const n = Number(b.months);
+        need(Number.isInteger(n) && n >= 0 && n <= 12, "Choose 1 to 12 months.");
+        need(!e.terminated && (n ? eligible(e) : e.defer), "This employee's review can't be changed.");
+        e.defer = n ? addMonths(today(), n) : "";
+        note(e, n ? `Review postponed ${n} month(s), to ${e.defer}` : "Postponement cancelled");
       } else if (b.action === "increase") {
         need(isDate(b.date), "Enter the increase date.");
         need(b.date >= (e.inc || e.doj) && b.date <= today(), "The date must be between the last increase (or join date) and today. Use Edit to correct older records.");
         const n = rate(b.rate);
         note(e, `Pay rate $${e.rate.toFixed(2)} to $${n.toFixed(2)}, effective ${b.date}${e.jp ? `. JP suggestion was: ${e.jp}` : ""}`);
-        Object.assign(e, { prev: e.rate, rate: n, inc: b.date, jp: "" });
+        Object.assign(e, { prev: e.rate, rate: n, inc: b.date, jp: "", defer: "" });
       } else if (b.action === "edit") {
-        const next = { name: String(b.name || "").trim(), doj: b.doj, inc: b.inc || "", rate: rate(b.rate), comment: String(b.comment || "").slice(0, 500) };
+        const next = { name: String(b.name || "").trim(), doj: b.doj, inc: b.inc || "", rate: rate(b.rate) };
         need(next.name && isDate(next.doj) && (!next.inc || isDate(next.inc)), "Check the name and dates.");
-        const labels = { name: "Name", doj: "Date of join", inc: "Increase date", rate: "Rate (correction)", comment: "Comment" };
+        const labels = { name: "Name", doj: "Date of join", inc: "Increase date", rate: "Rate (correction)" };
         for (const k in labels) if (next[k] !== e[k]) note(e, `${labels[k]}: ${e[k] || "blank"} to ${next[k] || "blank"}`);
+        if (next.doj !== e.doj || next.inc !== e.inc) e.defer = "";
         Object.assign(e, next);
       } else if (b.action === "terminate") {
         need(isDate(b.date), "Enter the termination date.");
